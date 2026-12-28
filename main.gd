@@ -78,6 +78,27 @@ func _ready():
 	if DisplayServer.get_name() == "headless":
 		call_deferred("_on_start_solo")
 
+func _tex(path: String) -> Texture2D:
+	if tex_cache.has(path): return tex_cache[path]
+	var t = load(path)
+	tex_cache[path] = t
+	return t
+
+func _slot_icon(t: String) -> String:
+	match t:
+		"tower": return "res://assets/sprites/turret_top.png"
+		"console": return "res://assets/sprites/console.png"
+		"mine_copper": return "res://assets/sprites/mine_copper.png"
+		"mine_silver": return "res://assets/sprites/mine_silver.png"
+		"mine_gold": return "res://assets/sprites/mine_gold.png"
+		"mine_diamond": return "res://assets/sprites/mine_diamond.png"
+		"fridge": return "res://assets/sprites/fridge.png"
+		"amp": return "res://assets/sprites/amp.png"
+		"shock": return "res://assets/sprites/shock.png"
+		"guillotine": return "res://assets/sprites/guillotine.png"
+		"shield": return "res://assets/sprites/shield.png"
+		_: return "res://assets/sprites/icon_star.png"
+
 func _setup_camera():
 	cam = Camera2D.new()
 	cam.position = Vector2(WORLD_W*0.5, WORLD_H*0.5)
@@ -94,11 +115,16 @@ func _setup_world():
 	bg.z_index = -10
 	world.add_child(bg)
 	# corridor floor
-	var corr = ColorRect.new()
-	corr.color = Color(0.08,0.06,0.12)
+	var corr = TextureRect.new()
+	corr.texture = _tex("res://assets/sprites/floor_tile.png")
 	corr.position = Vector2(0, CORR_Y)
 	corr.size = Vector2(WORLD_W, CORR_H)
+	corr.stretch_mode = TextureRect.STRETCH_TILE
 	world.add_child(corr)
+	# dim corridors
+	var mod = CanvasModulate.new()
+	mod.color = Color(0.5,0.5,0.6)
+	world.add_child(mod)
 	# rooms
 	_build_rooms()
 	# hunter
@@ -123,37 +149,41 @@ func _make_room_node(idx: int, pos: Vector2, top: bool) -> Node2D:
 	var node = Node2D.new()
 	node.position = pos
 	# floor
-	var floorr = ColorRect.new()
-	floorr.color = Color(0.12,0.10,0.18)
+	var floorr = TextureRect.new()
+	floorr.texture = _tex("res://assets/sprites/floor_wood.png")
 	floorr.size = Vector2(ROOM_W, ROOM_H)
+	floorr.stretch_mode = TextureRect.STRETCH_TILE
 	node.add_child(floorr)
 	# walls
-	var wall = ColorRect.new()
-	wall.color = Color(0.18,0.14,0.25)
+	var wall = TextureRect.new()
+	wall.texture = _tex("res://assets/sprites/wall.png")
 	if top:
-		wall.size = Vector2(ROOM_W, 8)
-		wall.position = Vector2(0, ROOM_H-8)
+		wall.position = Vector2(0, ROOM_H-16)
+		wall.size = Vector2(ROOM_W, 16)
 	else:
-		wall.size = Vector2(ROOM_W, 8)
 		wall.position = Vector2(0,0)
+		wall.size = Vector2(ROOM_W, 16)
+	wall.stretch_mode = TextureRect.STRETCH_TILE
 	node.add_child(wall)
 	# door (on corridor side)
-	var door = ColorRect.new()
+	var door = Sprite2D.new()
 	door.name = "Door"
-	door.color = Color(0.45,0.30,0.18)
+	door.texture = _tex("res://assets/sprites/door.png")
 	if top:
-		door.position = Vector2(ROOM_W*0.5-24, ROOM_H-8)
-		door.size = Vector2(48, 12)
+		door.position = Vector2(ROOM_W*0.5, ROOM_H)
 	else:
-		door.position = Vector2(ROOM_W*0.5-24, -4)
-		door.size = Vector2(48, 12)
+		door.position = Vector2(ROOM_W*0.5, 0)
+	door.scale = Vector2(0.7, 0.7)
 	node.add_child(door)
 	# bed
-	var bed = ColorRect.new()
+	var bed = Sprite2D.new()
 	bed.name = "Bed"
-	bed.color = Color(0.3,0.2,0.5)
-	bed.size = Vector2(60, 30)
-	bed.position = Vector2(20, 20 if not top else ROOM_H-50)
+	bed.texture = _tex("res://assets/sprites/bed.png")
+	if top:
+		bed.position = Vector2(40, ROOM_H-30)
+	else:
+		bed.position = Vector2(40, 30)
+	bed.scale = Vector2(2.0, 2.0)
 	node.add_child(bed)
 	# build slots grid (2x4)
 	var grid = Node2D.new()
@@ -165,14 +195,14 @@ func _make_room_node(idx: int, pos: Vector2, top: bool) -> Node2D:
 		var sy = int(s / 4) * 50
 		var slot = ColorRect.new()
 		slot.name = "Slot%d" % s
-		slot.color = Color(0.15,0.15,0.22,0.6)
+		slot.color = Color(0.1,0.1,0.15,0.5)
 		slot.size = Vector2(44,44)
 		slot.position = Vector2(sx, sy)
 		grid.add_child(slot)
 	# light
 	var light = PointLight2D.new()
 	light.color = Color(1.0,0.85,0.6)
-	light.energy = 0.8
+	light.energy = 0.9
 	light.texture = _make_light_tex()
 	light.position = Vector2(ROOM_W*0.5, ROOM_H*0.5)
 	node.add_child(light)
@@ -195,10 +225,10 @@ func _spawn_hunter():
 	hunter = {"pos": Vector2(WORLD_W*0.5, CORR_Y+CORR_H*0.5), "target": Vector2(WORLD_W*0.5, CORR_Y+CORR_H*0.5), "state": "patrol", "speed": 90.0, "attack_timer": 0.0, "target_room": -1, "heal_timer": 0.0}
 	hunter_node = Node2D.new()
 	hunter_node.position = hunter["pos"]
-	var spr = ColorRect.new()
-	spr.color = Color(0.9,0.1,0.1)
-	spr.size = Vector2(36,36)
-	spr.position = Vector2(-18,-18)
+	var spr = Sprite2D.new()
+	spr.texture = _tex("res://assets/sprites/hunter.png")
+	spr.scale = Vector2(1.4,1.4)
+	spr.modulate = Color(1.0,0.3,0.3)
 	hunter_node.add_child(spr)
 	# aura light
 	var l = PointLight2D.new()
@@ -535,10 +565,11 @@ func _spawn_survivors():
 		# node
 		var node = Node2D.new()
 		node.position = p["pos"]
-		var spr = ColorRect.new()
-		spr.color = Color(0.2,0.6,1.0) if not p["is_bot"] else Color(0.3,0.8,0.4)
-		spr.size = Vector2(28,28)
-		spr.position = Vector2(-14,-14)
+		var spr = Sprite2D.new()
+		spr.texture = _tex("res://assets/sprites/survivor.png")
+		spr.scale = Vector2(0.7, 0.7)
+		if p["is_bot"]:
+			spr.modulate = Color(0.4,1.0,0.5)
 		node.add_child(spr)
 		var lbl = Label.new()
 		lbl.text = "P%d"%pid
@@ -739,10 +770,23 @@ func _update_room_visuals():
 		# color by level
 		var lvl = room["door_level"]
 		var cols = [Color(0.45,0.30,0.18), Color(0.5,0.5,0.5), Color(0.7,0.7,0.75), Color(0.85,0.85,0.9), Color(0.2,0.9,1.0)]
-		door.color = cols[clamp(lvl-1,0,4)]
-		# hp bar via scale? just modulate alpha by hp ratio
+		door.modulate = cols[clamp(lvl-1,0,4)]
+		# hp bar via alpha
 		var ratio = room["door_hp"] / max(1.0, room["door_max_hp"])
 		door.modulate.a = 0.4 + 0.6 * ratio
+		# slot icons
+		var grid = node.get_node("Slots")
+		for s in range(8):
+			var slot = grid.get_node("Slot%d" % s)
+			for c in slot.get_children():
+				c.queue_free()
+			var stype = str(room["slots"][s]["type"])
+			if stype != "empty":
+				var icon = Sprite2D.new()
+				icon.texture = _tex(_slot_icon(stype))
+				icon.position = Vector2(22, 22)
+				icon.scale = Vector2(0.45, 0.45)
+				slot.add_child(icon)
 
 func _update_hunter(delta):
 	if GameState.state != GameState.State.PLAY: return
@@ -1000,8 +1044,10 @@ func _update_projectiles(delta):
 
 func _draw():
 	# projectiles
+	var ptex = _tex("res://assets/sprites/projectile.png")
 	for p in projectiles:
-		draw_circle(p["pos"], 4.0, Color(1,0.9,0.3))
+		draw_texture_rect(ptex, Rect2(p["pos"] - Vector2(8,8), Vector2(16,16)), false)
+	# hunter aura handled by light
 	# floating texts
 	for f in floats:
 		draw_string(font, f["pos"], f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, f["color"])
