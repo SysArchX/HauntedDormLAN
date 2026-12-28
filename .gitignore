@@ -2,3 +2,6 @@
 *.apk
 *.apks
 export_presets.cfg.local
+
+*.idsig
+icon_src.jpg
