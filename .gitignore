@@ -1,0 +1,4 @@
+.godot/
+*.apk
+*.apks
+export_presets.cfg.local
